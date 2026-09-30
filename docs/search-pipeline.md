@@ -1,0 +1,101 @@
+# 搜索与历史追溯流程
+
+## 目标
+
+输入一张图片，最终得到一组按“最早可核验证据时间”排序的来源记录。
+
+核心原则：**先靠图找到页面，再靠 URL 查历史。** URL 不是发现入口，只是历史取证入口。
+
+## 完整流程
+
+```text
+输入图片
+  ↓
+图片规范化
+  - 修正 EXIF 旋转
+  - 限制搜索上传尺寸
+  - 计算 SHA256 / pHash / dHash
+  ↓
+反向搜图 Provider Fan-out
+  - Google Lens（第一优先）
+  - Bing / Yandex（第二阶段补充）
+  ↓
+得到候选页面 URL + provider 缩略图 + provider 日期
+  ↓
+URL 规范化 / 去重 / 域名限流
+  ↓
+候选网页深爬
+  - HTML
+  - img/src/srcset
+  - og:image
+  - JSON-LD
+  - 商品图 / 文章主图
+  ↓
+下载候选图片
+  ↓
+第一层：pHash / dHash
+  - 找同图 / 压缩图 / 缩放图
+  ↓
+第二层：CLIP
+  - 找高度相似图 / 同款设计 / 不同背景图
+  ↓
+提取页面时间证据
+  - JSON-LD datePublished / dateCreated / uploadDate
+  - article:published_time
+  - HTML time 标签
+  - provider 返回日期
+  - 商品页可解析发布日期
+  ↓
+对命中的页面 URL / 图片 URL 做历史档案查询
+  - Wayback CDX：最早 capture
+  - Common Crawl：最早 capture
+  ↓
+证据归一化
+  ↓
+按最早时间 + 证据级别排序
+```
+
+## 为什么要“候选网页深爬”
+
+反向搜图引擎返回的 thumbnail 不一定是页面真正使用的原图，也可能缺失旧图或只给一个代表性图片。进入来源页面后，需要重新抓取该页面所有合理候选图片，再自行计算相似度。
+
+这是本项目相较普通 TinEye / Lens 手工搜索最关键的增强之一。
+
+## 时间证据模型
+
+结果中不能只有一个 `date`，至少要保存：
+
+| 类型 | 含义 | 用途 |
+| --- | --- | --- |
+| `page_claimed_date` | 页面自己声明的发布日期 | 线索，可能被修改 |
+| `provider_date` | 搜索引擎返回的日期 | 辅助线索 |
+| `wayback_first_seen` | Wayback 最早抓到该 URL | 强存在性证据 |
+| `commoncrawl_first_seen` | Common Crawl 最早抓到该 URL | 强存在性证据 |
+| `http_last_modified` | HTTP Last-Modified | 弱辅助证据 |
+
+最终展示的“最早证据时间”是这些时间中最早的**可解释证据**，同时保留来源类型，不能伪装成“图片真实创作时间”。
+
+## 同图与相似图必须分开
+
+建议结果至少分两档：
+
+```text
+STRICT / 同图证据
+  pHash / dHash 达到严格阈值
+
+SIMILAR / 高度相似线索
+  CLIP 达到阈值，但 hash 不足以判断为同图
+```
+
+用户要找“类似键帽在 2018 年前是否出现”时，SIMILAR 很有价值；用户要证明“这张图最早什么时候出现”时，只应优先看 STRICT。
+
+## 历史查询策略
+
+不要为每一张低相似图片查 Wayback / Common Crawl。先做图片筛选，再对高分候选查询历史，避免速度慢和 API 限流。
+
+建议：
+
+1. pHash 命中全部查历史。
+2. CLIP Top N（如 30）查历史。
+3. 同一 canonical URL 查询结果缓存。
+4. Wayback 和 Common Crawl 串行或低并发，尊重 429 / rate limit。
