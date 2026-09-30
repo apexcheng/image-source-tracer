@@ -6,7 +6,9 @@
 
 第一版完整 MVP 主链路已实现：图片上传 → Google Lens / SerpAPI 候选发现 → 候选网页抓取 → pHash / dHash STRICT 判断 → OpenCLIP SIMILAR 判断 → Wayback / Common Crawl 历史查询 → Evidence 归一化 → SQLite 持久化 → FastAPI 结果查询。
 
-当前本机尚未配置 SERPAPI_API_KEY，因此 Lens 使用 fixture 完成代码级验证；其余核心能力已在本机真实验证，包括 GTX 1660 SUPER CUDA/OpenCLIP、Wayback、Common Crawl 和 Playwright Chromium。
+当前本机已配置 SERPAPI_API_KEY，并已用真实键帽图片完成 Google Lens 全链路实跑。GTX 1660 SUPER CUDA/OpenCLIP、Playwright Chromium、Wayback 和 Common Crawl 也都已做真实请求验证。
+
+需要注意：Wayback / Common Crawl 属于外部档案服务，可能临时 503/504，且部分旧 Common Crawl 索引可能不可用。第一版遇到这类情况会记录失败并继续返回图片匹配结果，不会伪造 earliest evidence。
 
 ## 技术路线
 
@@ -48,4 +50,4 @@
 - GET /api/search/{task_id}/results：查看排序后的结果与 Evidence
 - GET /health：健康检查
 
-真实 Google Lens 搜索前，只需在 .env 填入 SERPAPI_API_KEY。
+真实 Google Lens 搜索依赖 .env 中的 SERPAPI_API_KEY。

@@ -49,6 +49,7 @@ class WaybackClient:
         self.cache = FileCache(settings.cache_dir / "archives" / "wayback")
         self._lock = asyncio.Lock()
         self._last_request = 0.0
+        self._service_unavailable: str | None = None
 
     @retry(
         retry=retry_if_exception_type(httpx.HTTPError),
@@ -81,17 +82,28 @@ class WaybackClient:
             return response.json()
 
     async def earliest(self, url: str) -> ArchiveHit | None:
+        if self._service_unavailable:
+            raise RuntimeError(self._service_unavailable)
         cached = self.cache.get_json(url)
         if cached is not None:
             return parse_wayback_rows(cached)
         async with self._lock:
+            if self._service_unavailable:
+                raise RuntimeError(self._service_unavailable)
             loop = asyncio.get_running_loop()
             wait = self.settings.archive_request_interval_seconds - (
                 loop.time() - self._last_request
             )
             if wait > 0:
                 await asyncio.sleep(wait)
-            payload = await self._request(url)
+            try:
+                payload = await self._request(url)
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code in {502, 503, 504}:
+                    self._service_unavailable = (
+                        f"Wayback service unavailable: HTTP {exc.response.status_code}"
+                    )
+                raise
             self._last_request = loop.time()
         self.cache.set_json(url, payload)
         return parse_wayback_rows(payload)

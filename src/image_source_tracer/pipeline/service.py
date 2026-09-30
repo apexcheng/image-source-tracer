@@ -288,8 +288,8 @@ class SearchPipeline:
             for (image_url, path, fp), clip_score in zip(
                 downloaded, similarities, strict=True
             ):
-                phash_distance = hash_distance(input_phash, fp.phash)
-                dhash_distance = hash_distance(input_dhash, fp.dhash)
+                phash_distance = int(hash_distance(input_phash, fp.phash))
+                dhash_distance = int(hash_distance(input_dhash, fp.dhash))
                 strict = (
                     phash_distance <= self.settings.phash_max_distance
                     and dhash_distance <= self.settings.dhash_max_distance
@@ -348,8 +348,8 @@ class SearchPipeline:
         seen_targets: set[tuple[int, str]] = set()
         for image, _, page in [*strict, *similar]:
             for target_url, image_id in (
-                (page.canonical_url, None),
                 (image.image_url, image.id),
+                (page.canonical_url, None),
             ):
                 key = (page.id, target_url)
                 if key in seen_targets:

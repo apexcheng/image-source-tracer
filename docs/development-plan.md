@@ -4,9 +4,11 @@
 
 ## 当前状态
 
-第一版 MVP 已一次性完成阶段 0～5 的实现。尚缺的唯一真实外部链路验收是 Google Lens，因为本机当前未配置 SERPAPI_API_KEY。
+第一版 MVP 已一次性完成阶段 0～5 的实现，并已完成真实 Google Lens 图片搜索验收。
 
-已实际验证：Python 3.11 .venv、FastAPI health、pHash / dHash、OpenCLIP + GTX 1660 SUPER CUDA、Playwright Chromium、Wayback CDX earliest capture、Common Crawl 跨历史索引 earliest capture、SQLite / SQLAlchemy、provider fixture，以及单候选失败不取消其它候选。
+已实际验证：Python 3.11 .venv、FastAPI health、真实 SerpAPI / Google Lens、pHash / dHash、OpenCLIP + GTX 1660 SUPER CUDA、Playwright Chromium、Wayback CDX、Common Crawl 当前索引查询、SQLite / SQLAlchemy，以及单候选失败不取消其它候选。
+
+历史档案服务存在外部可用性边界：Wayback 可能临时 503，部分旧 Common Crawl 索引可能 404/504。第一版只在能完整取得可核验证据时写入 earliest evidence；历史服务失败不会使整次图片搜索失败。
 
 ## 阶段 0：基础骨架 ✅
 
@@ -20,7 +22,7 @@
 
 完成标准：图片上传后能产生任务 ID，并保存原图基本信息和 hash。
 
-## 阶段 1：Google Lens 候选发现 ✅（代码完成，待真实 Key 验收）
+## 阶段 1：Google Lens 候选发现 ✅
 
 内容：
 

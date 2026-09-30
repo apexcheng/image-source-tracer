@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     clip_similarity_threshold: float = 0.78
     clip_batch_size: int = 16
     similar_archive_top_n: int = 30
+    common_crawl_batch_size: int = 6
     enable_wayback: bool = True
     enable_common_crawl: bool = True
     archive_request_interval_seconds: float = 1.5
