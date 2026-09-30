@@ -4,7 +4,9 @@
 
 ## 当前阶段
 
-当前只完成开发前准备：技术选型、搜索流程、API / 配置清单、数据模型与分阶段开发计划。尚未开始正式功能开发。
+第一版完整 MVP 主链路已实现：图片上传 → Google Lens / SerpAPI 候选发现 → 候选网页抓取 → pHash / dHash STRICT 判断 → OpenCLIP SIMILAR 判断 → Wayback / Common Crawl 历史查询 → Evidence 归一化 → SQLite 持久化 → FastAPI 结果查询。
+
+当前本机尚未配置 SERPAPI_API_KEY，因此 Lens 使用 fixture 完成代码级验证；其余核心能力已在本机真实验证，包括 GTX 1660 SUPER CUDA/OpenCLIP、Wayback、Common Crawl 和 Playwright Chromium。
 
 ## 技术路线
 
@@ -29,10 +31,21 @@
 
 ## 当前 Windows 环境
 
-- Python 默认版本：3.14.6
-- 可用 Python：3.12、3.11（uv 已安装）
-- uv：0.11.17
-- Git：2.55.0
+- 项目虚拟环境：Python 3.11.15，.venv
+- PyTorch：2.14.0 + CUDA 13.0 wheel
 - GPU：NVIDIA GeForce GTX 1660 SUPER，6 GB 显存
+- OpenCLIP：ViT-B/32，CUDA 可用时自动使用 GPU
+- Playwright Chromium：已安装，只有普通 HTTP 抓取不足时才使用
 
 正式开发固定使用 Python 3.11 虚拟环境，避免直接使用系统默认 Python 3.14。
+
+## 启动与接口
+
+使用 uv sync --extra dev --extra browser 安装依赖，然后运行 .venv\\Scripts\\uvicorn image_source_tracer.main:app --host 127.0.0.1 --port 8000。
+
+- POST /api/search：上传 JPG/JPEG、PNG、WebP，返回 task_id
+- GET /api/search/{task_id}：查看任务状态
+- GET /api/search/{task_id}/results：查看排序后的结果与 Evidence
+- GET /health：健康检查
+
+真实 Google Lens 搜索前，只需在 .env 填入 SERPAPI_API_KEY。

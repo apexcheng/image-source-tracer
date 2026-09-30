@@ -12,13 +12,23 @@ dependencies = [
   "pillow>=10.0",
   "imagehash>=4.3",
   "open-clip-torch>=2.30",
+  "torch>=2.14,<2.15",
+  "torchvision>=0.29,<0.30",
   "numpy>=1.26",
   "sqlalchemy>=2.0",
   "pydantic-settings>=2.5",
   "python-multipart>=0.0.9",
   "tenacity>=9.0",
   "cdx-toolkit>=0.9.38",
+  "python-dateutil>=2.9",
 ]
+
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [project.optional-dependencies]
 browser = ["playwright>=1.50"]
@@ -27,3 +37,16 @@ dev = ["pytest>=8.0", "pytest-asyncio>=0.24", "ruff>=0.8"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu130" }
+torchvision = { index = "pytorch-cu130" }

@@ -79,4 +79,23 @@ playwright install chromium
 - `CLIP_SIMILARITY_THRESHOLD`：视觉相似阈值
 - `ARCHIVE_REQUEST_INTERVAL_SECONDS`：历史服务查询节流
 
+第一版另外使用：
+
+- MAX_PAGES_PER_DOMAIN：限制单个域名占用候选页数量
+- MIN_IMAGE_WIDTH / MIN_IMAGE_HEIGHT：候选小图过滤
+- DHASH_MAX_DISTANCE：dHash STRICT 阈值
+- CLIP_BATCH_SIZE：OpenCLIP GPU 批大小，GTX 1660 SUPER 默认 16
+- SIMILAR_ARCHIVE_TOP_N：SIMILAR 中进入历史查询的数量
+- ENABLE_PLAYWRIGHT_FALLBACK：是否允许按需浏览器渲染
+
 这些阈值不要现在拍死，正式开发后用键帽样本做一轮小规模标定。
+
+## 第一版 API
+
+- POST /api/search：multipart 上传 image，支持 JPG/JPEG、PNG、WebP，返回 task_id。
+- GET /api/search/{task_id}：返回任务状态、错误摘要、失败候选页数量。
+- GET /api/search/{task_id}/results：返回 rank、page_url、image_url、title、domain、STRICT/SIMILAR、hash distance、CLIP similarity、earliest evidence 与完整 Evidence 列表。
+
+## 当前密钥状态
+
+本机当前未创建 .env，因此没有 SERPAPI_API_KEY。代码不会把 Key 写入 Git；补 Key 后即可做真实 Lens 链路验收。

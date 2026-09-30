@@ -84,4 +84,12 @@ CLIP 结果不能作为“同一张图片”的证明，只作为扩大历史候
 
 GTX 1660 SUPER 6 GB 足够跑 ViT-B/32 级别的 CLIP 模型。第一版不使用大模型。
 
-PyTorch/CUDA 在正式安装时按 PyTorch 官方当前 Windows CUDA wheel 安装，不在 `pyproject.toml` 强锁某个 CUDA wheel，避免驱动与 wheel 版本耦合。
+PyTorch/CUDA 已按当前官方 Windows CUDA wheel 安装。当前项目通过 uv 的 PyTorch 官方 cu130 index 使用 torch 2.14.0+cu130，并已在 NVIDIA GeForce GTX 1660 SUPER 上验证 CUDA 可用；不修改系统 Python。
+
+## 7. 第一版实际模块
+
+当前已落地 api、providers、crawler、similarity、archives、evidence、storage、pipeline 八个模块；没有引入 Celery、Redis 或独立任务服务。FastAPI 第一版直接使用后台任务执行单图搜索，结果持续写入 SQLite。
+
+SQLite 当前保存 SearchTask、InputImage、CandidatePage、CandidateImage、MatchResult、Evidence。文件缓存保存 SerpAPI 原始 JSON、网页 HTML、按内容 SHA256 去重的候选图片、OpenCLIP embedding、Wayback 查询和 Common Crawl 查询。
+
+原始上传文件、EXIF 修正后的规范化图片和不超过 SerpAPI 500 KB 的搜索副本分开保存。

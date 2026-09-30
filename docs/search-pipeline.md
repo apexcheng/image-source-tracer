@@ -99,3 +99,17 @@ SIMILAR / 高度相似线索
 2. CLIP Top N（如 30）查历史。
 3. 同一 canonical URL 查询结果缓存。
 4. Wayback 和 Common Crawl 串行或低并发，尊重 429 / rate limit。
+
+## 第一版实现状态
+
+- 图片上传：保留原始字节，同时生成 EXIF Orientation 修正后的 PNG 和不超过 500 KB 的 JPEG 搜索副本。
+- URL：去 fragment、清常见 tracking query、去重，并限制同域候选数量。
+- 网页：默认 httpx + BeautifulSoup/lxml；HTML 过薄或页面无可用图片时才尝试 Playwright。
+- 页面失败：403、CAPTCHA、登录墙等标记 blocked；如果 Lens 本身给了图片 URL，仍可继续对 provider 图片做相似度判断。
+- 候选图片：过滤小图以及明显 favicon/logo/sprite/avatar/tracking/pixel/spacer；内容按 SHA256 去重保存。
+- STRICT：pHash 和 dHash 均达到配置阈值。
+- SIMILAR：不满足 STRICT，但 OpenCLIP cosine similarity 达到阈值。
+- 历史查询：所有 STRICT；SIMILAR 只取相似度 Top N。
+- 结果：STRICT 优先，其次 SIMILAR；同类型按 earliest_evidence_at 升序，无时间排后。
+
+CLIP 只用于视觉高度相似线索，绝不会把 SIMILAR 显示成同图证据。
