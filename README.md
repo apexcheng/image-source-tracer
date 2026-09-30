@@ -47,6 +47,7 @@
 
 - POST /api/search：上传 JPG/JPEG、PNG、WebP，返回 task_id
 - GET /api/search/{task_id}：查看任务状态
+- POST /api/search/{task_id}/retry-archives：只重试已有匹配结果的 Wayback / Common Crawl，不重新调用 Lens、深爬或 CLIP
 - GET /api/search/{task_id}/results：查看排序后的结果与 Evidence
 - GET /health：健康检查
 

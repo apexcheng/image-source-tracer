@@ -1,7 +1,10 @@
 from datetime import UTC, datetime
 
+import pytest
+
 from image_source_tracer.archives.commoncrawl import parse_commoncrawl_rows
-from image_source_tracer.archives.wayback import parse_wayback_rows
+from image_source_tracer.archives.wayback import WaybackClient, parse_wayback_rows
+from image_source_tracer.config import Settings
 from image_source_tracer.crawler.extract import extract_page
 from image_source_tracer.crawler.urls import canonicalize_url
 from image_source_tracer.evidence.service import earliest_evidence
@@ -58,3 +61,28 @@ def test_earliest_evidence():
             self.timestamp = datetime(year, 1, 1, tzinfo=UTC)
 
     assert earliest_evidence([E(2020), E(2017)]).timestamp.year == 2017
+
+
+@pytest.mark.asyncio
+async def test_wayback_retry_refreshes_empty_cache(tmp_path, monkeypatch):
+    settings = Settings(cache_dir=tmp_path / "cache", data_dir=tmp_path / "data")
+    client = WaybackClient(settings)
+    url = "https://example.com/item"
+    client.cache.set_json(url, [])
+    calls = 0
+
+    async def fake_request(request_url):
+        nonlocal calls
+        calls += 1
+        assert request_url == url
+        return [
+            ["timestamp", "original", "statuscode", "digest"],
+            ["20250427171817", url, "200", "digest"],
+        ]
+
+    monkeypatch.setattr(client, "_request", fake_request)
+
+    assert await client.earliest(url) is None
+    refreshed = await client.earliest(url, refresh_empty=True)
+    assert calls == 1
+    assert refreshed.timestamp == datetime(2025, 4, 27, 17, 18, 17, tzinfo=UTC)

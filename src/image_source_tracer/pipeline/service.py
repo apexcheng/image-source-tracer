@@ -328,7 +328,7 @@ class SearchPipeline:
                 )
             db.commit()
 
-    async def _query_archives(self, task_id: str) -> None:
+    async def _query_archives(self, task_id: str, refresh_empty_cache: bool = False) -> None:
         with SessionLocal() as db:
             rows = db.execute(
                 select(CandidateImage, MatchResult, CandidatePage)
@@ -348,8 +348,8 @@ class SearchPipeline:
         seen_targets: set[tuple[int, str]] = set()
         for image, _, page in [*strict, *similar]:
             for target_url, image_id in (
-                (image.image_url, image.id),
                 (page.canonical_url, None),
+                (image.image_url, image.id),
             ):
                 key = (page.id, target_url)
                 if key in seen_targets:
@@ -357,7 +357,10 @@ class SearchPipeline:
                 seen_targets.add(key)
                 if self.settings.enable_wayback:
                     try:
-                        hit = await self.wayback.earliest(target_url)
+                        hit = await self.wayback.earliest(
+                            target_url,
+                            refresh_empty=refresh_empty_cache,
+                        )
                         if hit:
                             self._save_archive_evidence(
                                 page.id, image_id, "wayback_first_seen", hit
@@ -372,7 +375,10 @@ class SearchPipeline:
                         )
                 if self.settings.enable_common_crawl:
                     try:
-                        hit = await self.commoncrawl.earliest(target_url)
+                        hit = await self.commoncrawl.earliest(
+                            target_url,
+                            refresh_empty=refresh_empty_cache,
+                        )
                         if hit:
                             self._save_archive_evidence(
                                 page.id, image_id, "commoncrawl_first_seen", hit
@@ -386,9 +392,26 @@ class SearchPipeline:
                             failure_reason=str(exc),
                         )
 
+    async def retry_archives(self, task_id: str) -> None:
+        try:
+            await self._query_archives(task_id, refresh_empty_cache=True)
+        finally:
+            await self.crawler.close()
+
     @staticmethod
     def _save_archive_evidence(page_id, image_id, kind, hit) -> None:
         with SessionLocal() as db:
+            exists = db.scalar(
+                select(Evidence.id).where(
+                    Evidence.page_id == page_id,
+                    Evidence.image_id == image_id,
+                    Evidence.type == kind,
+                    Evidence.timestamp == hit.timestamp,
+                    Evidence.source_url == (hit.archived_url or hit.original_url),
+                )
+            )
+            if exists:
+                return
             db.add(
                 Evidence(
                     page_id=page_id,

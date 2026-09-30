@@ -100,6 +100,7 @@ SIMILAR / 高度相似线索
 3. 同一 canonical URL 查询结果缓存。
 4. Wayback 和 Common Crawl 串行或低并发，尊重 429 / rate limit。
 5. 历史服务出现 502/503/504、旧索引不可用或超时，不允许跳过缺失区间后仍宣称“最早”；记录失败并继续返回其它匹配结果。
+6. 手工重试历史证据时复用已有匹配结果，并绕过此前的空结果缓存；已成功取得的 Evidence 保留且去重，不重新执行 Lens / 深爬 / CLIP。
 
 ## 第一版实现状态
 
@@ -112,7 +113,7 @@ SIMILAR / 高度相似线索
 - SIMILAR：不满足 STRICT，但 OpenCLIP cosine similarity 达到阈值。
 - 历史查询：所有 STRICT；SIMILAR 只取相似度 Top N。
 - Common Crawl：由 cdx_toolkit 动态取得历史 index 列表，再按时间顺序分批查询；如果较早索引不可用，则本次不生成 commoncrawl_first_seen。
-- Wayback：优先查询匹配图片 URL，再查询页面 URL；外部服务不可用时快速失败隔离。
+- Wayback：页面 URL 与匹配图片 URL 都查询，页面 URL 优先；单个 URL 失败只影响该 URL，不阻断其它候选。
 - 结果：STRICT 优先，其次 SIMILAR；同类型按 earliest_evidence_at 升序，无时间排后。
 
 CLIP 只用于视觉高度相似线索，绝不会把 SIMILAR 显示成同图证据。

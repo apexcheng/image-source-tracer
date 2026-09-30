@@ -94,11 +94,11 @@ class CommonCrawlClient:
                     await asyncio.sleep(self.settings.archive_request_interval_seconds)
         return []
 
-    async def earliest(self, url: str) -> ArchiveHit | None:
+    async def earliest(self, url: str, refresh_empty: bool = False) -> ArchiveHit | None:
         if self._history_unavailable:
             raise RuntimeError(self._history_unavailable)
         cached = self.cache.get_json(url)
-        if cached is not None:
+        if cached is not None and (cached or not refresh_empty):
             return parse_commoncrawl_rows(cached)
         async with self._lock:
             if self._history_unavailable:

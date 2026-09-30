@@ -59,6 +59,29 @@ def search_status(task_id: str):
         }
 
 
+@router.post("/search/{task_id}/retry-archives")
+async def retry_archives(task_id: str, background_tasks: BackgroundTasks):
+    with SessionLocal() as db:
+        task = db.get(SearchTask, task_id)
+        if not task:
+            raise HTTPException(404, "Task not found")
+        has_matches = db.scalar(
+            select(MatchResult.id)
+            .join(CandidateImage)
+            .join(CandidatePage)
+            .where(
+                CandidatePage.task_id == task_id,
+                MatchResult.match_type.in_(["STRICT", "SIMILAR"]),
+            )
+            .limit(1)
+        )
+        if not has_matches:
+            raise HTTPException(409, "Task has no STRICT or SIMILAR matches")
+    pipeline = SearchPipeline()
+    background_tasks.add_task(pipeline.retry_archives, task_id)
+    return {"task_id": task_id, "status": "archive_retry_started"}
+
+
 @router.get("/search/{task_id}/results")
 def search_results(task_id: str):
     with SessionLocal() as db:

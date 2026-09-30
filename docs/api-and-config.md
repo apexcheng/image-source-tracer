@@ -94,6 +94,7 @@ playwright install chromium
 
 - POST /api/search：multipart 上传 image，支持 JPG/JPEG、PNG、WebP，返回 task_id。
 - GET /api/search/{task_id}：返回任务状态、错误摘要、失败候选页数量。
+- POST /api/search/{task_id}/retry-archives：只对已有 STRICT / SIMILAR 结果重试 Wayback 与 Common Crawl，并补写缺失 Evidence；不会重新执行 Lens、网页深爬或 CLIP。
 - GET /api/search/{task_id}/results：返回 rank、page_url、image_url、title、domain、STRICT/SIMILAR、hash distance、CLIP similarity、earliest evidence 与完整 Evidence 列表。
 
 ## 当前密钥状态
