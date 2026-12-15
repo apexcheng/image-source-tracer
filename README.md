@@ -1,54 +1,116 @@
-# Image Source Tracer
+# Image Source Tracer | 图片来源追溯
 
-图片来源与最早出现时间追溯工具。目标不是依赖某个已知图片 URL 或 URL ID，而是从**图片本身**出发：先做反向搜图找到候选网页，再抓取候选页面中的图片，进行同图 / 高度相似图判断，最后结合网页元数据、Wayback Machine 与 Common Crawl 给出可追溯的最早证据时间。
+> 从一张图片出发，寻找相同或高度相似的网页图片，并追溯可核验的最早出现证据。
 
-## 当前阶段
+[![GitHub stars](https://img.shields.io/github/stars/apexcheng/image-source-tracer?style=social)](https://github.com/apexcheng/image-source-tracer/stargazers)
+[![GitHub forks](https://img.shields.io/github/forks/apexcheng/image-source-tracer?style=social)](https://github.com/apexcheng/image-source-tracer/network/members)
+![Python](https://img.shields.io/badge/Python-3.11-blue)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-green)
+![OpenCLIP](https://img.shields.io/badge/Vision-OpenCLIP-orange)
 
-第一版完整 MVP 主链路已实现：图片上传 → Google Lens / SerpAPI 候选发现 → 候选网页抓取 → pHash / dHash STRICT 判断 → OpenCLIP SIMILAR 判断 → Wayback / Common Crawl 历史查询 → Evidence 归一化 → SQLite 持久化 → FastAPI 结果查询。
+Reverse-image source discovery and earliest-evidence tracing using Google Lens, perceptual hashing, OpenCLIP, and public web archives.
 
-当前本机已配置 SERPAPI_API_KEY，并已用真实键帽图片完成 Google Lens 全链路实跑。GTX 1660 SUPER CUDA/OpenCLIP、Playwright Chromium、Wayback 和 Common Crawl 也都已做真实请求验证。
+## 为什么做这个项目？
 
-需要注意：Wayback / Common Crawl 属于外部档案服务，可能临时 503/504，且部分旧 Common Crawl 索引可能不可用。第一版遇到这类情况会记录失败并继续返回图片匹配结果，不会伪造 earliest evidence。
+普通反向搜图可以找到相似图片，但找到一张图，并不等于找到了它的来源，更不等于找到了它最早出现的时间。
 
-## 技术路线
+Image Source Tracer 将反向搜图、图像匹配与网络历史证据整合成一条可追溯的分析流水线，重点回答：
 
-- Python 3.11 + FastAPI：主服务与任务编排。
-- SerpAPI：第一版反向搜图入口，优先 Google Lens，并预留 Bing / Yandex provider。
-- httpx + BeautifulSoup：候选网页常规抓取。
-- Playwright：仅作为 JavaScript / 反爬页面的按需兜底，不作为默认抓取器。
-- Pillow + imagehash：pHash / dHash，同图、压缩图、轻度缩放图筛选。
-- OpenCLIP：语义/视觉相似度，找不同背景、不同裁剪、同设计或高度相似图片。
-- SQLite：第一版本地结果、证据和缓存存储。
-- Internet Archive CDX + Common Crawl `cdx_toolkit`：历史抓取时间追溯。
+- 网络上有哪些网页使用了相同或高度相似的图片？
+- 候选结果到底是同一张图，还是仅仅外观相似？
+- 有没有可核验的网页时间或历史存档作为证据？
 
-不直接 fork Alethia 全项目。Alethia 的反向搜图流水线设计值得复用，但其 GeoCLIP、媒体偏见、AI 生成检测、Gemini 报告等能力与本项目目标无关，整包引入会增加不必要复杂度。
+适合图片来源核查、商品素材溯源、重复图片研究以及视觉检索技术实践。最早**已发现的证据**不代表真实的首次发表时间，也不直接证明作者身份或版权归属。
 
-## 文档
+## 核心能力
 
-- `docs/architecture.md`：架构与框架选择
-- `docs/search-pipeline.md`：完整搜索和时间追溯流程
-- `docs/api-and-config.md`：需要准备的 API、配置和密钥
-- `docs/development-plan.md`：分阶段开发计划与验收标准
-- `docs/references.md`：参考项目与官方资料
+| 能力 | 实现方式 |
+| --- | --- |
+| 反向搜图 | Google Lens / SerpAPI，从本地输入图片发现候选网页 |
+| 网页采集 | httpx + BeautifulSoup，必要时使用 Playwright 渲染 |
+| 同图识别（STRICT） | pHash / dHash，处理轻度缩放、压缩等变化 |
+| 视觉相似（SIMILAR） | OpenCLIP，寻找不同裁剪、背景或设计的相似对象 |
+| 时间追溯 | 网页元数据、Wayback Machine 和 Common Crawl |
+| 证据管理 | 区分不同时间来源，统一结果格式，SQLite 本地持久化 |
+| 任务 API | FastAPI，支持状态查询、结果查询及独立历史证据重试 |
 
-## 当前 Windows 环境
+## 工作原理
 
-- 项目虚拟环境：Python 3.11.15，.venv
-- PyTorch：2.14.0 + CUDA 13.0 wheel
-- GPU：NVIDIA GeForce GTX 1660 SUPER，6 GB 显存
-- OpenCLIP：ViT-B/32，CUDA 可用时自动使用 GPU
-- Playwright Chromium：已安装，只有普通 HTTP 抓取不足时才使用
+```mermaid
+flowchart TD
+    A["输入图片"] --> B["反向搜图：Google Lens / SerpAPI"]
+    B --> C["候选网页与图片采集"]
+    C --> D["pHash / dHash 严格匹配"]
+    C --> E["OpenCLIP 视觉相似度"]
+    D --> F["候选结果与匹配类型"]
+    E --> F
+    F --> G["网页时间与历史档案查询"]
+    G --> H["证据归一化与 SQLite"]
+    H --> I["FastAPI 结果查询"]
+```
 
-正式开发固定使用 Python 3.11 虚拟环境，避免直接使用系统默认 Python 3.14。
+项目不把视觉相似度直接当成同一图片证据；网页声明日期、历史档案首次抓取等也分别保留其来源。
 
-## 启动与接口
+## 快速开始
 
-使用 uv sync --extra dev --extra browser 安装依赖，然后运行 .venv\\Scripts\\uvicorn image_source_tracer.main:app --host 127.0.0.1 --port 8000。
+当前版本为本地运行的 API 型 MVP。开发及实际 GPU 验证环境是 Windows、Python 3.11、NVIDIA GTX 1660 SUPER（6 GB）、CUDA 版 PyTorch。仓库锁定 CUDA 依赖，其他平台或 CPU 环境可能需要适配依赖，尚未确认可直接使用同一锁文件安装。
 
-- POST /api/search：上传 JPG/JPEG、PNG、WebP，返回 task_id
-- GET /api/search/{task_id}：查看任务状态
-- POST /api/search/{task_id}/retry-archives：只重试已有匹配结果的 Wayback / Common Crawl，不重新调用 Lens、深爬或 CLIP
-- GET /api/search/{task_id}/results：查看排序后的结果与 Evidence
-- GET /health：健康检查
+准备 Git、uv、Python 3.11，以及有效的 SerpAPI Key。
 
-真实 Google Lens 搜索依赖 .env 中的 SERPAPI_API_KEY。
+```powershell
+git clone https://github.com/apexcheng/image-source-tracer.git
+cd image-source-tracer
+uv sync --extra dev --extra browser
+Copy-Item .env.example .env
+uv run playwright install chromium
+```
+
+编辑本地 `.env`，填写 `SERPAPI_API_KEY`。然后启动：
+
+```powershell
+uv run uvicorn image_source_tracer.main:app --host 127.0.0.1 --port 8000
+```
+
+打开 [API 交互文档](http://127.0.0.1:8000/docs)，上传 JPG/JPEG、PNG 或 WebP 图片，取得任务 ID 后查询状态及结果。
+
+| API | 用途 |
+| --- | --- |
+| `POST /api/search` | 上传图片并创建任务 |
+| `GET /api/search/{task_id}` | 查询任务进度 |
+| `GET /api/search/{task_id}/results` | 获取候选结果、匹配类型与证据 |
+| `POST /api/search/{task_id}/retry-archives` | 独立重试已有匹配结果的历史档案查询 |
+| `GET /health` | 服务健康状态 |
+
+详细参数、运行边界见 [API 与配置](docs/api-and-config.md)。
+
+## 当前进展与边界
+
+第一版主链路已实现。此前在开发环境中完成过真实 Google Lens 图片搜索、OpenCLIP GPU 匹配以及 Playwright 和历史档案服务请求验证。
+
+- 反向搜索实际依赖第三方 API，可能产生成本；上传图片前确认有权向第三方提供该图片。
+- Wayback Machine 和 Common Crawl 可能限流、超时、缺少存档；不虚构日期，失败时仍可返回已有匹配结果。
+- 当前只有 Google Lens provider，其他搜索引擎为扩展方向。
+- 本地 API 尚非面向公网的生产服务；不要直接暴露无鉴权的服务。
+- 不将 API Key、原图、缓存和本地数据库提交到 GitHub。
+
+## 项目结构与开发
+
+| 路径 | 说明 |
+| --- | --- |
+| [src/image_source_tracer/](src/image_source_tracer/) | API、采集、匹配、档案查询、证据与数据存储 |
+| [tests/](tests/) | 核心、图像匹配、流程及 provider 测试 |
+| [docs/architecture.md](docs/architecture.md) | 架构及技术选择 |
+| [docs/search-pipeline.md](docs/search-pipeline.md) | 搜索与时间追溯流程 |
+| [docs/development-plan.md](docs/development-plan.md) | 开发计划及验收标准 |
+| [docs/references.md](docs/references.md) | 技术参考 |
+
+```powershell
+uv run pytest
+uv run ruff check .
+```
+
+如果你也在研究图像检索、AI 视觉或网页溯源，欢迎 Star，并通过 [Issues](https://github.com/apexcheng/image-source-tracer/issues) 分享意见。
+
+## English keywords
+
+Reverse Image Search · Image Source Tracing · Image Similarity · Computer Vision · OpenCLIP · Perceptual Hashing · Google Lens · Wayback Machine · Common Crawl · OSINT · FastAPI
